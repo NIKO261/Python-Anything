@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "count_vowels",
+  "repo_root": "../..",
+  "original": {
+    "kind": "python",
+    "file": "textkit.py",
+    "callable": "count_vowels"
+  },
+  "port": {
+    "file": "port.py",
+    "callable": "count_vowels"
+  },
+  "target_slowdown": 1.5,
+  "created_at": "2026-12-20T08:30:02Z",
+  "generator": "python-anything port",
+  "generator_stats": {
+    "builtin_calls": 0,
+    "iter_wraps": 1,
+    "bool_wraps": 0,
+    "join_rewrites": 0,
+    "comprehensions": 0,
+    "dependencies_copied": 1,
+    "boundary": true,
+    "paranoid": false
+  }
+}

@@ -1,0 +1,144 @@
+"""Write REPORT.md for a workspace from its recorded cases and last gate result."""
+from __future__ import annotations
+
+import os
+
+from .util import atomic_write_text, read_json, read_jsonl, relpath_posix
+from .values import fmt_value
+from .workspace import GATE_FILENAME, append_log, cases_path, gate_path, report_path, utcnow_iso
+
+
+def _md_escape(text):
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def _spec_text(spec):
+    kind = spec.get("kind", "python")
+    if kind == "command":
+        cmd = spec.get("command")
+        if isinstance(cmd, (list, tuple)):
+            cmd = " ".join(str(c) for c in cmd)
+        return "command adapter: `%s`" % cmd
+    if spec.get("module"):
+        return "python module `%s:%s`" % (spec["module"], spec.get("callable", "main"))
+    return "python `%s:%s`" % (spec.get("file"), spec.get("callable", "main"))
+
+
+def build_report_md(ws):
+    out = []
+    name = ws.get("name", "port")
+    gate = None
+    if os.path.isfile(gate_path(ws)):
+        try:
+            gate = read_json(gate_path(ws))
+        except (OSError, ValueError):
+            gate = None
+    cases = []
+    if os.path.isfile(cases_path(ws)):
+        try:
+            cases = read_jsonl(cases_path(ws))
+        except (OSError, ValueError):
+            cases = []
+
+    out.append("# python-anything report — %s" % name)
+    out.append("")
+    out.append("Generated: %s" % utcnow_iso())
+    out.append("")
+    out.append("## Verdict")
+    out.append("")
+    if gate is None:
+        out.append("**NOT GATED YET.** Run `python-anything gate <workspace>` to produce a verdict.")
+    elif gate.get("verdict") == "passed":
+        out.append("**GATE PASSED** — behaviour matches and the Python port is at least %.2fx slower." % gate.get("target_slowdown", 0))
+    else:
+        out.append("**GATE FAILED** — see the failing checks below.")
+    out.append("")
+    out.append("## Port")
+    out.append("")
+    out.append("| | target |")
+    out.append("| --- | --- |")
+    out.append("| original | %s |" % _md_escape(_spec_text(ws.get("original") or {})))
+    out.append("| port | %s |" % _md_escape(_spec_text(ws.get("port") or {})))
+    out.append("| target slowdown | %.2fx |" % float(ws.get("target_slowdown", 1.5)))
+    if gate and gate.get("slowdown") is not None:
+        out.append("| measured slowdown | **%.2fx** |" % gate["slowdown"])
+    out.append("")
+    if gate:
+        out.append("## Gate checks (%s)" % gate.get("checked_at", ""))
+        out.append("")
+        out.append("| check | result | detail |")
+        out.append("| --- | --- | --- |")
+        for check in gate.get("checks", []):
+            out.append("| %s | %s | %s |" % (_md_escape(check["name"]), "ok" if check["ok"] else "FAIL", _md_escape(check.get("detail", ""))))
+        out.append("")
+        bench = gate.get("bench")
+        if bench:
+            out.append("## Benchmark")
+            out.append("")
+            out.append("| side | per call | per pass (%d cases) | relative |" % bench["cases"])
+            out.append("| --- | --- | --- | --- |")
+            out.append("| original | %s | %s | 1.00x |" % (_secs(bench["original_call_s"]), _secs(bench["original_pass_s"])))
+            out.append("| port | %s | %s | %.2fx slower |" % (_secs(bench["port_call_s"]), _secs(bench["port_pass_s"]), bench["slowdown"]))
+            out.append("")
+            out.append(
+                "Method: %d case(s), %s loops per trial, %d alternating trial(s), median; target >= %.2fx; timing spread %.0f%% (original) and %.0f%% (port)."
+                % (bench["cases"], "{:,}".format(bench["loops"]), bench["trials"], bench["target"], bench["noise_original"] * 100, bench["noise_port"] * 100)
+            )
+            out.append("")
+    if cases:
+        out.append("## Recorded cases (%d)" % len(cases))
+        out.append("")
+        out.append("| id | outcome | args | result / error |")
+        out.append("| --- | --- | --- | --- |")
+        for row in cases[:15]:
+            args = fmt_value(row.get("args") or [], 48)
+            if row.get("kwargs"):
+                args += " " + fmt_value(row.get("kwargs"), 32)
+            if row.get("ok", True):
+                outcome = "returned"
+                value = fmt_value(row.get("result"), 60)
+            else:
+                err = row.get("error") or {}
+                outcome = "raised"
+                value = "%s: %s" % (err.get("type"), str(err.get("message", ""))[:80])
+            out.append("| %s | %s | `%s` | `%s` |" % (_md_escape(row.get("id", "")), outcome, _md_escape(args), _md_escape(value)))
+        if len(cases) > 15:
+            out.append("")
+            out.append("... and %d more in `cases.jsonl`." % (len(cases) - 15))
+        out.append("")
+    ws_rel = relpath_posix(ws["_dir"], ws["_repo"])
+    out.append("## Reproduce")
+    out.append("")
+    out.append("```sh")
+    out.append("python-anything record %s --seed <seed>" % ws_rel)
+    out.append("python-anything diff   %s" % ws_rel)
+    out.append("python-anything bench  %s" % ws_rel)
+    out.append("python-anything gate   %s" % ws_rel)
+    out.append("python-anything report %s" % ws_rel)
+    out.append("```")
+    out.append("")
+    out.append("## Limits of this verdict")
+    out.append("")
+    out.append("- Recorded values travel through JSON; non-JSON Python values are compared through tagged encodings (tuple, set, bytes, NaN...).")
+    out.append("- Generated inputs come from a small deterministic generator. Passing does not prove every possible input behaves the same.")
+    out.append("- Timing covers in-process calls on the recorded cases; process start-up, I/O and other machine load are excluded.")
+    out.append("- Recording ran the original's real code. If it had side effects, they already happened.")
+    out.append("")
+    return "\n".join(out)
+
+
+def _secs(x):
+    if x < 1e-6:
+        return "%.1f ns" % (x * 1e9)
+    if x < 1e-3:
+        return "%.2f us" % (x * 1e6)
+    if x < 1.0:
+        return "%.2f ms" % (x * 1e3)
+    return "%.3f s" % x
+
+
+def write_report(ws):
+    path = report_path(ws)
+    atomic_write_text(path, build_report_md(ws))
+    append_log(ws, "report", path=os.path.basename(path))
+    return path

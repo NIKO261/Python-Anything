@@ -1,0 +1,10 @@
+{"at": "2026-12-20T08:30:11Z", "action": "create", "original": {"kind": "command", "command": "node bridge.js countVowels"}, "target": 1.5}
+{"at": "2026-12-20T08:30:12Z", "action": "record", "cases": 24, "raised": 0, "seed": 20240101}
+{"at": "2026-12-20T08:30:29Z", "action": "bench", "slowdown": 0.4418, "target": 1.5, "met": false, "loops": 808, "trials": 5}
+{"at": "2026-12-20T08:30:29Z", "action": "gate", "verdict": "failed", "slowdown": 0.4418, "target": 1.5}
+{"at": "2026-12-20T08:30:30Z", "action": "report", "path": "REPORT.md"}
+{"at": "2026-12-20T08:30:36Z", "action": "record", "cases": 24, "raised": 0, "seed": 20240101}
+{"at": "2026-12-20T08:30:43Z", "action": "bench", "slowdown": 8.843, "target": 1.5, "met": true, "loops": 412, "trials": 5}
+{"at": "2026-12-20T08:30:49Z", "action": "bench", "slowdown": 8.242, "target": 1.5, "met": true, "loops": 420, "trials": 5}
+{"at": "2026-12-20T08:30:49Z", "action": "gate", "verdict": "passed", "slowdown": 8.242, "target": 1.5}
+{"at": "2026-12-20T08:30:50Z", "action": "report", "path": "REPORT.md"}

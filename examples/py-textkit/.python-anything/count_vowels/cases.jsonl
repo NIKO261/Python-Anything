@@ -1,0 +1,24 @@
+{"id":"c0001","args":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"kwargs":{},"ok":true,"result":40,"error":null,"args_after":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"kwargs_after":{}}
+{"id":"c0002","args":["DATA-JUMPS-LIGHT-DOG-QUICK"],"kwargs":{},"ok":true,"result":7,"error":null,"args_after":["DATA-JUMPS-LIGHT-DOG-QUICK"],"kwargs_after":{}}
+{"id":"c0003","args":["98udcX2CTxnovtWCNwNQvboUuH5,PeOpJ7FjVaC2QZEg mhAcoPPB4uIhS?eJwlU4zdIG6Aot6Gv6 KBcu1Xfo80AReBnHsq"],"kwargs":{},"ok":true,"result":22,"error":null,"args_after":["98udcX2CTxnovtWCNwNQvboUuH5,PeOpJ7FjVaC2QZEg mhAcoPPB4uIhS?eJwlU4zdIG6Aot6Gv6 KBcu1Xfo80AReBnHsq"],"kwargs_after":{}}
+{"id":"c0004","args":["C_c"],"kwargs":{},"ok":true,"result":0,"error":null,"args_after":["C_c"],"kwargs_after":{}}
+{"id":"c0005","args":["c7T7,TTSYwh!4DnBJGz59m7iW7tL?uKR"],"kwargs":{},"ok":true,"result":2,"error":null,"args_after":["c7T7,TTSYwh!4DnBJGz59m7iW7tL?uKR"],"kwargs_after":{}}
+{"id":"c0006","args":["中文 测试"],"kwargs":{},"ok":true,"result":0,"error":null,"args_after":["中文 测试"],"kwargs_after":{}}
+{"id":"c0007","args":["world, gamma, lazy"],"kwargs":{},"ok":true,"result":4,"error":null,"args_after":["world, gamma, lazy"],"kwargs_after":{}}
+{"id":"c0008","args":["python\nfox\nlazy\ntest\ndog\nslow"],"kwargs":{},"ok":true,"result":6,"error":null,"args_after":["python\nfox\nlazy\ntest\ndog\nslow"],"kwargs_after":{}}
+{"id":"c0009","args":["ababababababababababababababababababababababababababababababababab"],"kwargs":{},"ok":true,"result":33,"error":null,"args_after":["ababababababababababababababababababababababababababababababababab"],"kwargs_after":{}}
+{"id":"c0010","args":["12345"],"kwargs":{},"ok":true,"result":0,"error":null,"args_after":["12345"],"kwargs_after":{}}
+{"id":"c0011","args":["Fr4njLHNkwyhcJ.?N.W1,Xv6"],"kwargs":{},"ok":true,"result":0,"error":null,"args_after":["Fr4njLHNkwyhcJ.?N.W1,Xv6"],"kwargs_after":{}}
+{"id":"c0012","args":["NORTH  BROWN  TEST  BROWN  APPLE  FOX  LIGHT  APPLE"],"kwargs":{},"ok":true,"result":10,"error":null,"args_after":["NORTH  BROWN  TEST  BROWN  APPLE  FOX  LIGHT  APPLE"],"kwargs_after":{}}
+{"id":"c0013","args":["!a4?! kkPx4nfDX82Z.sXB,K5EcY6r3.T7UbI6yq75.5iIhPIv?l!gPmzBrrl?M79UUJ9.id?0.cS?MRIC30HDYqywqVI9LF"],"kwargs":{},"ok":true,"result":12,"error":null,"args_after":["!a4?! kkPx4nfDX82Z.sXB,K5EcY6r3.T7UbI6yq75.5iIhPIv?l!gPmzBrrl?M79UUJ9.id?0.cS?MRIC30HDYqywqVI9LF"],"kwargs_after":{}}
+{"id":"c0014","args":["fIuBMHaw7z2IhO 1p0?aBy4?NO1vDc7bxEl3EcZ?9nVyLS2s V,rduQ,KfJ2d8v2"],"kwargs":{},"ok":true,"result":10,"error":null,"args_after":["fIuBMHaw7z2IhO 1p0?aBy4?NO1vDc7bxEl3EcZ?9nVyLS2s V,rduQ,KfJ2d8v2"],"kwargs_after":{}}
+{"id":"c0015","args":["The quick brown fox jumps over the lazy dog"],"kwargs":{},"ok":true,"result":11,"error":null,"args_after":["The quick brown fox jumps over the lazy dog"],"kwargs_after":{}}
+{"id":"c0016","args":["aeiouAEIOU"],"kwargs":{},"ok":true,"result":10,"error":null,"args_after":["aeiouAEIOU"],"kwargs_after":{}}
+{"id":"c0017","args":["The rain in Spain stays mainly in the plain."],"kwargs":{},"ok":true,"result":13,"error":null,"args_after":["The rain in Spain stays mainly in the plain."],"kwargs_after":{}}
+{"id":"c0018","args":["u83Il9Ngo8vK!MnVqriGsd4rhMd8ebL.tzHDZmo.1UH,sShG"],"kwargs":{},"ok":true,"result":7,"error":null,"args_after":["u83Il9Ngo8vK!MnVqriGsd4rhMd8ebL.tzHDZmo.1UH,sShG"],"kwargs_after":{}}
+{"id":"c0019","args":["vlr.Um8i19n7yR.0zYk1rIhHkHny7F?e?xRdl!8RcjA?1ruPb7NC2A6v??4GMYcw"],"kwargs":{},"ok":true,"result":7,"error":null,"args_after":["vlr.Um8i19n7yR.0zYk1rIhHkHny7F?e?xRdl!8RcjA?1ruPb7NC2A6v??4GMYcw"],"kwargs_after":{}}
+{"id":"c0020","args":["vk!H.lWhblBSRKi MtJx,Eho"],"kwargs":{},"ok":true,"result":3,"error":null,"args_after":["vk!H.lWhblBSRKi MtJx,Eho"],"kwargs_after":{}}
+{"id":"c0021","args":["aB"],"kwargs":{},"ok":true,"result":1,"error":null,"args_after":["aB"],"kwargs_after":{}}
+{"id":"c0022","args":["test\nquick\nbanana\ndata\nlight\ndata\ntest  "],"kwargs":{},"ok":true,"result":12,"error":null,"args_after":["test\nquick\nbanana\ndata\nlight\ndata\ntest  "],"kwargs_after":{}}
+{"id":"c0023","args":["E9DUJFr?tBLyU6UlRJW!0ZE9t3jDj.v iXO7r6p T?pok5xH.UQQt6ir?04C ibqtjr9idDZU.pK?FKA7HphiWDglHQoD9?suZFx27P3UCLIs5GCDWe?V!,AKhIGf?Kz"],"kwargs":{},"ok":true,"result":22,"error":null,"args_after":["E9DUJFr?tBLyU6UlRJW!0ZE9t3jDj.v iXO7r6p T?pok5xH.UQQt6ir?04C ibqtjr9idDZU.pK?FKA7HphiWDglHQoD9?suZFx27P3UCLIs5GCDWe?V!,AKhIGf?Kz"],"kwargs_after":{}}
+{"id":"c0024","args":["south-the-fox-banana-kiwi"],"kwargs":{},"ok":true,"result":9,"error":null,"args_after":["south-the-fox-banana-kiwi"],"kwargs_after":{}}

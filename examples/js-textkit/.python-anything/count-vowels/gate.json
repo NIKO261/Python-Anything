@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "checked_at": "2026-12-20T08:30:43Z",
+  "workspace": "count-vowels",
+  "verdict": "passed",
+  "target_slowdown": 1.5,
+  "checks": [
+    {
+      "name": "port loads",
+      "ok": true,
+      "detail": "port.py"
+    },
+    {
+      "name": "independent port",
+      "ok": true,
+      "detail": "no native code, external processes, sleep or calls back to the original"
+    },
+    {
+      "name": "behavior (recorded)",
+      "ok": true,
+      "detail": "24/24 cases match"
+    },
+    {
+      "name": "behavior (fresh inputs)",
+      "ok": true,
+      "detail": "16/16 fresh inputs match (seed 803102107)"
+    },
+    {
+      "name": "slowdown",
+      "ok": true,
+      "detail": "8.24x >= 1.50x (port 12.80 us vs original 1.55 us per call)"
+    }
+  ],
+  "recorded": {
+    "total": 24,
+    "matched": 24
+  },
+  "fuzz": {
+    "count": 16,
+    "matched": 16,
+    "seed": 803102107
+  },
+  "bench": {
+    "cases": 24,
+    "loops": 420,
+    "trials": 5,
+    "method": "median of alternating trials",
+    "original_timing": "reported",
+    "port_timing": "wall",
+    "original_pass_s": 3.726785714285714e-05,
+    "port_pass_s": 0.00030716190476163147,
+    "original_call_s": 1.5528273809523808e-06,
+    "port_call_s": 1.2798412698401312e-05,
+    "slowdown": 8.242006069310667,
+    "target": 1.5,
+    "met": true,
+    "noise_original": 0.1279156684235744,
+    "noise_port": 0.02836258215114429,
+    "port_unexpected_errors": 0,
+    "impure_inputs": false,
+    "wall_s": 5.495979100000113
+  },
+  "slowdown": 8.242006069310667
+}

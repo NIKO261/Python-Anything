@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "count-vowels",
+  "repo_root": "../..",
+  "original": {
+    "kind": "command",
+    "command": "node bridge.js countVowels"
+  },
+  "port": {
+    "file": "port.py",
+    "callable": "countVowels"
+  },
+  "target_slowdown": 1.5,
+  "created_at": "2026-12-20T08:30:11Z",
+  "params": [
+    {
+      "name": "text",
+      "kind": "str"
+    }
+  ]
+}
