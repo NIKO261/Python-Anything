@@ -247,6 +247,19 @@ Gate PASSED — count-vowels
 
 「通过」意味着：在录制输入和新生成输入上两边行为一致，并且移植版至少比原实现慢到目标的倍数。它不证明任意输入下行为都一致。计时是本地测量，可能有噪声；报告里会给出波动范围，方便你判断。
 
+### 复现失败用例
+
+`fuzz` 和 `gate` 会跳过 `cases.jsonl` 已收录的输入，即使录制和模糊测试使用相同的种子。实际生成数量可能少于请求数量。如果找不到新输入（例如布尔参数的两个取值都已录制），工具会重新运行原实现和移植版，显示新输入为零，并跳过重复保存。JSON 中的 `fresh` 是新输入数，`count` 是实际检查总数。
+
+```sh
+python-anything fuzz examples/py-textkit --seed 42 --count 16 --save --float-tol 0
+python-anything diff examples/py-textkit --float-tol 0
+```
+
+录制集不变时，同一种子可复现同一批输入。失败用例保存后，用 `diff` 回放。再次运行 `record` 会覆盖录制集，包括已保存的失败用例。
+
+`port`、`diff`、`fuzz`、`gate` 和 `report --gate` 共用 `--error-match type|exact`、`--ignore-stdout` 和 `--float-tol`。浮点比较的绝对容差与相对容差共用一个值，默认 `1e-9`，设为零时精确比较数值。门槛设置会写入 `gate.json` 和 `REPORT.md` 的复现命令。执行 `report --gate` 时，若门槛未通过，仍会生成报告并返回退出码 1。单独执行 `report` 只生成报告。
+
 ### 命令适配器协议
 
 任何语言都可以作为原实现，藏在一个通过 stdin/stdout 说 JSON 行（UTF-8）的子进程后面。调试输出必须写到 stderr（stdout 是协议通道）。
@@ -272,7 +285,7 @@ optional response fields:
 | [py-textkit count_vowels](examples/py-textkit/.python-anything/count_vowels/REPORT.md) | Python | 自动重写（调用边界 + 生成器包装的循环） | 24 / 24 | 16 / 16 | **3.57x**（bench 3.59x） | 1.50x |
 | [js-textkit countVowels](examples/js-textkit/.python-anything/count-vowels/REPORT.md) | JavaScript（Node.js 桥） | 手写纯 Python 逐字符循环 | 24 / 24 | 16 / 16 | **8.24x**（bench 8.84x） | 1.50x |
 
-仓库自检方面：`python -m unittest discover -s tests -t .` 共 **95 个测试**，全部通过；`python-anything selftest` 的六个植入场景全部得到正确结论。
+仓库自检方面：`python -m unittest discover -s tests -t .` 运行单元与端到端测试；`python-anything selftest` 的六个植入场景全部得到正确结论。
 
 **变慢倍数取决于机器。** 这些数字来自示例旁随附的报告；换台机器请重跑 `gate` 或 `bench`。门槛会在交替的轮次里对两边比较同一批录制用例，并报告波动范围。
 
@@ -349,7 +362,7 @@ audit.jsonl    只追加的 create/record/bench/gate/report 操作日志
 ## 开发
 
 ```sh
-python -m unittest discover -s tests -t . -v   # 单元 + 端到端测试（95 个）
+python -m unittest discover -s tests -t . -v   # 单元 + 端到端测试
 python -m python_anything selftest             # 植入好/坏移植版 -> 正确结论
 python -m python_anything doctor
 ```

@@ -10,18 +10,37 @@ from .util import read_jsonl, write_jsonl
 from .workspace import append_log, cases_path
 
 
-def generate_cases(ws, original_target, count=24, seed=20240101, inputs_path=None, params=None):
+def generate_cases(ws, original_target, count=24, seed=20240101, inputs_path=None, params=None, exclude=()):
     if inputs_path:
         return load_inputs_file(inputs_path)
     if original_target is not None and original_target.signature is not None:
-        return cases_from_signature(original_target.signature, count=count, seed=seed)
+        return cases_from_signature(original_target.signature, count=count, seed=seed, exclude=exclude)
     params = params if params is not None else ws.get("params")
     if params:
-        return cases_from_params(params, count=count, seed=seed)
+        return cases_from_params(params, count=count, seed=seed, exclude=exclude)
     raise ValueError(
         "cannot generate inputs: the original exposes no Python signature and no 'params' are configured. "
         "Pass --inputs file.jsonl or --params \"name:kind,...\" (for example --params \"text:str\")."
     )
+
+
+def record_case(target, c, case_id):
+    args = copy.deepcopy(c["args"])
+    kwargs = copy.deepcopy(c["kwargs"])
+    out = target.call(args, kwargs)
+    row = {
+        "id": case_id,
+        "args": c["args"],
+        "kwargs": c["kwargs"],
+        "ok": out["ok"],
+        "result": out["result"] if out["ok"] else None,
+        "error": out["error"],
+        "args_after": out["args_after"],
+        "kwargs_after": out["kwargs_after"],
+    }
+    if out.get("stdout"):
+        row["stdout"] = out["stdout"]
+    return row
 
 
 def record(ws, count=24, seed=20240101, inputs_path=None):
@@ -32,22 +51,7 @@ def record(ws, count=24, seed=20240101, inputs_path=None):
             raise ValueError("no input cases to record (input file is empty)")
         rows = []
         for i, c in enumerate(cases):
-            args = copy.deepcopy(c["args"])
-            kwargs = copy.deepcopy(c["kwargs"])
-            out = target.call(args, kwargs)
-            row = {
-                "id": "c%04d" % (i + 1),
-                "args": c["args"],
-                "kwargs": c["kwargs"],
-                "ok": out["ok"],
-                "result": out["result"] if out["ok"] else None,
-                "error": out["error"],
-                "args_after": out["args_after"],
-                "kwargs_after": out["kwargs_after"],
-            }
-            if out.get("stdout"):
-                row["stdout"] = out["stdout"]
-            rows.append(row)
+            rows.append(record_case(target, c, "c%04d" % (i + 1)))
     finally:
         target.close()
     path = cases_path(ws)

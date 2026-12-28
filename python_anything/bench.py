@@ -11,6 +11,7 @@ Timing modes:
 from __future__ import annotations
 
 import copy
+import json
 import statistics
 import time
 
@@ -35,10 +36,12 @@ def _warmup(target, cases):
         if out.get("stdout"):
             info["printed"] = True
         info["raised"].append(not out["ok"])
-        if out.get("args_after") != encode_value(c.get("args") or []) or out.get("kwargs_after") != encode_value(
-            c.get("kwargs") or {}
-        ):
-            info["mutated"] = True
+        # Container equality misses type-changing writes such as 1 -> True.
+        # Compare serialized values once during warmup, outside the timed loop.
+        if not info["mutated"]:
+            before = [encode_value(c.get("args") or []), encode_value(c.get("kwargs") or {})]
+            after = [out.get("args_after"), out.get("kwargs_after")]
+            info["mutated"] = json.dumps(before) != json.dumps(after)
         info["call_ns"].append(getattr(target, "last_call_ns", None))
     target.quiet = not info["printed"]
     return info

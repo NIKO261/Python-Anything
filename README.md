@@ -248,6 +248,19 @@ For a single unit, `analyze` proposes candidates and `worth-it` measures whether
 
 What a pass means: the recorded and generated inputs behave the same and the port is at least the target times slower on them. It does not prove arbitrary inputs behave the same. Timing is local and can be noisy; the report includes the spread so you can tell.
 
+### Replaying failures
+
+`fuzz` and `gate` skip inputs already in `cases.jsonl`, even when recording and fuzzing share a seed. The generator may find fewer inputs than requested. If it finds none (for example, both values of a boolean were recorded), it rechecks the live original and port, reports zero fresh inputs and appends no duplicates. JSON output distinguishes `fresh` from the total `count` checked.
+
+```sh
+python-anything fuzz examples/py-textkit --seed 42 --count 16 --save --float-tol 0
+python-anything diff examples/py-textkit --float-tol 0
+```
+
+A seed reproduces the same sample with the same recording. After saving failures, use `diff` to replay them. Running `record` again replaces the recording, including saved failures.
+
+`port`, `diff`, `fuzz`, `gate` and `report --gate` share `--error-match type|exact`, `--ignore-stdout` and `--float-tol`. The tolerance is both absolute and relative (default `1e-9`, zero for exact numeric comparison). Gate settings are saved in `gate.json` and included in the replay commands in `REPORT.md`. A failed `report --gate` still writes the report and exits with status 1. Plain `report` only renders the last result.
+
 ### The command adapter protocol
 
 Any language can be the original behind a child process that speaks JSON lines (UTF-8) on stdin/stdout. Debug output must go to stderr (stdout is the protocol).
@@ -273,7 +286,7 @@ The two shipped examples, measured when the checked-in reports were written (Win
 | [py-textkit count_vowels](examples/py-textkit/.python-anything/count_vowels/REPORT.md) | Python | auto-rewritten (call boundary + generator-wrapped loop) | 24 / 24 | 16 / 16 | **3.57x** (bench 3.59x) | 1.50x |
 | [js-textkit countVowels](examples/js-textkit/.python-anything/count-vowels/REPORT.md) | JavaScript (Node.js bridge) | hand-written pure-Python character loop | 24 / 24 | 16 / 16 | **8.24x** (bench 8.84x) | 1.50x |
 
-Also in the repository's own checks: `python -m unittest discover -s tests -t .` runs **95 tests**, all passing; `python-anything selftest` passes all six planted scenarios.
+Also in the repository's own checks: `python -m unittest discover -s tests -t .` runs the unit and end-to-end tests; `python-anything selftest` passes all six planted scenarios.
 
 **Slowness depends on the machine.** These numbers come from the reports checked in next to the examples; rerun `gate` or `bench` to measure on yours. The gate compares the same recorded cases on both sides in alternating trials and reports the spread.
 
@@ -350,7 +363,7 @@ audit.jsonl    append-only log of create/record/bench/gate/report actions
 ## Development
 
 ```sh
-python -m unittest discover -s tests -t . -v   # unit + end-to-end tests (95 tests)
+python -m unittest discover -s tests -t . -v   # unit + end-to-end tests
 python -m python_anything selftest             # planted good/bad ports -> right verdicts
 python -m python_anything doctor
 ```

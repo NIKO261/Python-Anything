@@ -103,14 +103,18 @@ def fmt_value(v, maxlen: int = 72) -> str:
     return text
 
 
-def nums_close(a: float, b: float, tol: float) -> bool:
+def nums_close(a, b, tol: float) -> bool:
     if a == b:
         return True
-    if math.isnan(a) and math.isnan(b):
-        return True
-    if math.isnan(a) or math.isnan(b):
+    try:
+        if math.isnan(a) and math.isnan(b):
+            return True
+        if tol == 0:
+            return False  # Keep exact int/float equality beyond float precision.
+        return math.isclose(a, b, rel_tol=tol, abs_tol=tol)
+    except OverflowError:
+        # A Python integer may exceed the range of a double.
         return False
-    return abs(a - b) <= max(tol, tol * max(abs(a), abs(b)))
 
 
 def compare_encoded(expected, actual, path: str = "$", float_tol: float = 1e-9, max_diffs: int = 20):
@@ -133,7 +137,7 @@ def compare_encoded(expected, actual, path: str = "$", float_tol: float = 1e-9, 
                 if e != a:
                     add(p, "expected %s, got %s" % (fmt_value(e), fmt_value(a)))
             else:
-                if not nums_close(float(e), float(a), float_tol):
+                if not nums_close(e, a, float_tol):
                     add(p, "expected %s, got %s" % (fmt_value(e), fmt_value(a)))
             return
         if type(e) is not type(a):

@@ -140,3 +140,24 @@ class InputFileTests(unittest.TestCase):
                     fh.write(content + "\n")
                 with self.assertRaises(ValueError):
                     inputs.load_inputs_file(path)
+
+
+class AdapterInputTests(unittest.TestCase):
+    def test_dict_parameters_and_exclusions(self):
+        params = inputs.parse_params_spec("data:dict[str, int], labels:dict[str,str], n:int")
+        self.assertEqual([p["kind"] for p in params], ["dict[str,int]", "dict[str,str]", "int"])
+        recorded = inputs.cases_from_params(params, count=24, seed=2)
+        fresh = inputs.cases_from_params(params, count=5, seed=2, exclude=recorded)
+        self.assertEqual(len(fresh), 5)
+        self.assertTrue(all(row not in recorded for row in fresh))
+        self.assertEqual(fresh, inputs.cases_from_params(params, count=5, seed=2, exclude=recorded))
+        for bad in ("data:dict[str,int", "data:str]"):
+            with self.assertRaisesRegex(ValueError, "--params"):
+                inputs.parse_params_spec(bad)
+
+    def test_postponed_annotation_with_spaces(self):
+        def fn(labels: "typing.Dict[str, str]"):
+            pass
+
+        param = inspect.signature(fn).parameters["labels"]
+        self.assertEqual(inputs.describe_param(param), ("dict[str,str]", False))

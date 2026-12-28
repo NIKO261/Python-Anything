@@ -101,7 +101,7 @@ def _kind_from_annotation(ann):
     if ann is inspect.Parameter.empty or ann is None:
         return None, False
     if isinstance(ann, str):
-        s = ann.strip()
+        s = re.sub(r"\s+", "", ann)
         nullable = False
         m = re.match(r"^(?:typing\.)?Optional\[(.*)\]$", s)
         if m:
@@ -273,7 +273,27 @@ def safe_signature(fn):
         return None
 
 
-def cases_from_signature(sig, count=24, seed=1234):
+def _input_key(args, kwargs):
+    return json.dumps([args, kwargs], sort_keys=True, ensure_ascii=False, default=repr)
+
+
+def _unique_cases(build, count, exclude):
+    seen = {_input_key(row.get("args", []), row.get("kwargs", {})) for row in exclude}
+    cases = []
+    # Allow the same seed to walk past a recording, even for a small fuzz count.
+    # Bound retries for signatures with very few possible inputs.
+    for _ in range(max((count + len(seen)) * 20, 50)):
+        if len(cases) >= count:
+            break
+        args, kwargs = build()
+        key = _input_key(args, kwargs)
+        if key not in seen:
+            seen.add(key)
+            cases.append({"args": args, "kwargs": kwargs})
+    return cases
+
+
+def cases_from_signature(sig, count=24, seed=1234, exclude=()):
     """Generate call cases {'args': [...], 'kwargs': {...}} for a Python signature."""
     rng = random.Random(seed)
     specs = []
@@ -317,41 +337,36 @@ def cases_from_signature(sig, count=24, seed=1234):
                 kwargs[p.name] = _gen_value(rng, s["kind"], s["nullable"], p.name)
         return args, kwargs
 
-    cases = []
-    seen = set()
-    max_attempts = max(count * 20, 50)
-    if not specs:
-        return [{"args": [], "kwargs": {}}]
-    attempts = 0
-    while len(cases) < count and attempts < max_attempts:
-        attempts += 1
-        args, kwargs = build()
-        key = json.dumps([args, kwargs], sort_keys=True, ensure_ascii=False, default=repr)
-        if key in seen:
-            continue
-        seen.add(key)
-        cases.append({"args": args, "kwargs": kwargs})
-    return cases
+    return _unique_cases(build, count if specs else min(count, 1), exclude)
 
 
-def cases_from_params(params, count=24, seed=1234):
+def cases_from_params(params, count=24, seed=1234, exclude=()):
     """Generate positional cases for a parameter spec [{'name','kind'}, ...]."""
     rng = random.Random(seed)
     specs = [(p.get("name") or ("arg%d" % i), normalize_kind(p.get("kind"))) for i, p in enumerate(params or [])]
-    if not specs:
-        return [{"args": [], "kwargs": {}}]
-    cases = []
-    seen = set()
-    attempts = 0
-    while len(cases) < count and attempts < max(count * 20, 50):
-        attempts += 1
-        args = [_gen_value(rng, kind, False, name) for name, kind in specs]
-        key = json.dumps(args, sort_keys=True, ensure_ascii=False)
-        if key in seen:
-            continue
-        seen.add(key)
-        cases.append({"args": args, "kwargs": {}})
-    return cases
+
+    def build():
+        return [_gen_value(rng, kind, False, name) for name, kind in specs], {}
+
+    return _unique_cases(build, count if specs else min(count, 1), exclude)
+
+
+def _split_params(spec):
+    """Commas inside e.g. dict[str,int] belong to the type."""
+    start = depth = 0
+    for i, char in enumerate(spec):
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("unmatched ']' in --params")
+        elif char == "," and depth == 0:
+            yield spec[start:i]
+            start = i + 1
+    if depth:
+        raise ValueError("unclosed '[' in --params")
+    yield spec[start:]
 
 
 def parse_params_spec(spec):
@@ -359,7 +374,7 @@ def parse_params_spec(spec):
     params = []
     if not spec:
         return params
-    for chunk in str(spec).split(","):
+    for chunk in _split_params(str(spec)):
         chunk = chunk.strip()
         if not chunk:
             continue

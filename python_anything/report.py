@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import os
+import shlex
 
 from .util import atomic_write_text, read_json, read_jsonl, relpath_posix
 from .values import fmt_value
-from .workspace import GATE_FILENAME, append_log, cases_path, gate_path, report_path, utcnow_iso
+from .workspace import append_log, cases_path, gate_path, report_path, utcnow_iso
 
 
 def _md_escape(text):
@@ -22,6 +23,30 @@ def _spec_text(spec):
     if spec.get("module"):
         return "python module `%s:%s`" % (spec["module"], spec.get("callable", "main"))
     return "python `%s:%s`" % (spec.get("file"), spec.get("callable", "main"))
+
+
+def _replay_commands(ws, gate):
+    """Use the existing cases, including saved regressions and user-supplied inputs."""
+    path = relpath_posix(ws["_dir"], ws["_repo"])
+    comparison = gate.get("comparison") or {}
+    flags = []
+    if comparison:
+        flags.extend(["--float-tol", str(comparison["float_tol"]), "--error-match", comparison["error_match"]])
+        if comparison["ignore_stdout"]:
+            flags.append("--ignore-stdout")
+    options = []
+    for key, flag in (("fuzz_count", "--fuzz"), ("target_slowdown", "--target-slowdown"),
+                      ("min_time", "--min-time"), ("trials", "--trials")):
+        if gate.get(key) is not None:
+            options.extend([flag, str(gate[key])])
+    fuzz = gate.get("fuzz") or {}
+    if fuzz.get("seed") is not None:
+        options.extend(["--seed", str(fuzz["seed"])])
+    return [
+        shlex.join(["python-anything", "diff", path] + flags),
+        shlex.join(["python-anything", "gate", path] + flags + options),
+        shlex.join(["python-anything", "report", path]),
+    ]
 
 
 def build_report_md(ws):
@@ -59,7 +84,13 @@ def build_report_md(ws):
     out.append("| --- | --- |")
     out.append("| original | %s |" % _md_escape(_spec_text(ws.get("original") or {})))
     out.append("| port | %s |" % _md_escape(_spec_text(ws.get("port") or {})))
-    out.append("| target slowdown | %.2fx |" % float(ws.get("target_slowdown", 1.5)))
+    target = (gate or {}).get("target_slowdown", ws.get("target_slowdown", 1.5))
+    out.append("| target slowdown | %.2fx |" % float(target))
+    comparison = (gate or {}).get("comparison")
+    if comparison:
+        out.append("| float tolerance | %s |" % comparison["float_tol"])
+        out.append("| error matching | %s |" % comparison["error_match"])
+        out.append("| stdout | %s |" % ("ignored" if comparison["ignore_stdout"] else "compared"))
     if gate and gate.get("slowdown") is not None:
         out.append("| measured slowdown | **%.2fx** |" % gate["slowdown"])
     out.append("")
@@ -106,15 +137,17 @@ def build_report_md(ws):
             out.append("")
             out.append("... and %d more in `cases.jsonl`." % (len(cases) - 15))
         out.append("")
-    ws_rel = relpath_posix(ws["_dir"], ws["_repo"])
     out.append("## Reproduce")
     out.append("")
+    if not cases:
+        out.append("Record inputs first with `python-anything record %s`." % shlex.quote(relpath_posix(ws["_dir"], ws["_repo"])))
+    else:
+        out.append("Run from the repository root with the existing `cases.jsonl`. Re-recording replaces saved cases.")
+    if (gate or {}).get("fuzz", {}).get("saved"):
+        out.append("The gate saved failing inputs. Replay them with `diff`. The next gate will look for other inputs.")
+    out.append("")
     out.append("```sh")
-    out.append("python-anything record %s --seed <seed>" % ws_rel)
-    out.append("python-anything diff   %s" % ws_rel)
-    out.append("python-anything bench  %s" % ws_rel)
-    out.append("python-anything gate   %s" % ws_rel)
-    out.append("python-anything report %s" % ws_rel)
+    out.extend(_replay_commands(ws, gate or {}))
     out.append("```")
     out.append("")
     out.append("## Limits of this verdict")

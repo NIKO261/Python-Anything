@@ -119,3 +119,21 @@ class ErrorMatchTests(unittest.TestCase):
         text = values.fmt_value(list(range(100)), maxlen=20)
         self.assertEqual(len(text), 20)
         self.assertTrue(text.endswith("..."))
+
+
+class ComparisonEdgeTests(unittest.TestCase):
+    def test_mixed_numeric_precision_and_infinity(self):
+        self.assertTrue(values.compare_encoded(2**60 + 1, float(2**60), float_tol=0))
+        self.assertTrue(values.compare_encoded(10**400, 1.0))
+        self.assertTrue(values.compare_encoded(math.inf, 1.0))
+        self.assertTrue(values.compare_encoded(math.inf, -math.inf))
+
+    def test_mutated_boolean_differs_from_integer(self):
+        from python_anything.diffcmd import compare_outcome
+
+        expected = {"ok": True, "args_after": [[True]], "kwargs_after": {"items": [False]}}
+        actual = {"ok": True, "args_after": [[1]], "kwargs_after": {"items": [0]}}
+        diffs = compare_outcome(expected, actual)
+        self.assertEqual(len(diffs), 2)
+        self.assertIn("expected true, got 1", diffs[0])
+        self.assertIn("expected false, got 0", diffs[1])

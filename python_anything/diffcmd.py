@@ -49,11 +49,11 @@ def compare_outcome(case, outcome, error_match="type", ignore_stdout=False, floa
         act_after = outcome.get(key + "_after")
         if exp_after is None:
             continue
-        if exp_after != act_after:
-            side = "arguments" if key == "args" else "keyword arguments"
-            diffs = compare_encoded(exp_after, act_after, "$" + key + " after the call", float_tol, max_diffs=2)
-            if diffs:
-                lines.append("the port changed its %s differently: %s" % (side, diffs[0]))
+        # Python container equality conflates True with 1 and False with 0.
+        side = "arguments" if key == "args" else "keyword arguments"
+        diffs = compare_encoded(exp_after, act_after, "$" + key + " after the call", float_tol, max_diffs=2)
+        if diffs:
+            lines.append("the port changed its %s differently: %s" % (side, diffs[0]))
     return lines
 
 

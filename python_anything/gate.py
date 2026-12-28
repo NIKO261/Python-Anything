@@ -8,7 +8,7 @@ import textwrap
 from .adapter import load_port
 from .bench import run_bench
 from .diffcmd import run_diff
-from .fuzz import run_fuzz
+from .fuzz import fuzz_summary, run_fuzz
 from .util import STYLE, human_time, write_json
 from .workspace import append_log, gate_path, port_source_path, utcnow_iso
 
@@ -132,7 +132,9 @@ def _finish(ws, report):
     return report
 
 
-def run_gate(ws, fuzz_count=16, seed=None, min_time=0.2, error_match="type", target=None, ignore_stdout=False, trials=5):
+def run_gate(ws, fuzz_count=16, seed=None, min_time=0.2, error_match="type", target=None, ignore_stdout=False,
+             trials=5, float_tol=1e-9):
+    comparison = {"error_match": error_match, "ignore_stdout": ignore_stdout, "float_tol": float_tol}
     target = float(target if target is not None else ws.get("target_slowdown", 1.5))
     checks = []
     report = {
@@ -142,6 +144,10 @@ def run_gate(ws, fuzz_count=16, seed=None, min_time=0.2, error_match="type", tar
         "verdict": "failed",
         "target_slowdown": target,
         "checks": checks,
+        "comparison": comparison,
+        "fuzz_count": fuzz_count,
+        "min_time": min_time,
+        "trials": trials,
     }
 
     # 1. the port loads
@@ -178,7 +184,7 @@ def run_gate(ws, fuzz_count=16, seed=None, min_time=0.2, error_match="type", tar
 
     # 3. recorded behaviour
     try:
-        diff = run_diff(ws, error_match=error_match, ignore_stdout=ignore_stdout)
+        diff = run_diff(ws, **comparison)
         ok = diff["total"] > 0 and diff["matched"] == diff["total"]
         detail = "%d/%d cases match" % (diff["matched"], diff["total"])
         if not ok and diff["mismatches"]:
@@ -192,9 +198,9 @@ def run_gate(ws, fuzz_count=16, seed=None, min_time=0.2, error_match="type", tar
     # 4. fresh inputs
     if fuzz_count and fuzz_count > 0:
         try:
-            fz = run_fuzz(ws, count=fuzz_count, seed=seed, error_match=error_match, ignore_stdout=ignore_stdout, save_failures=True)
+            fz = run_fuzz(ws, count=fuzz_count, seed=seed, save_failures=True, **comparison)
             ok = fz["count"] > 0 and fz["matched"] == fz["count"]
-            detail = "%d/%d fresh inputs match (seed %d)" % (fz["matched"], fz["count"], fz["seed"])
+            detail = fuzz_summary(fz)
             if not ok:
                 if fz["mismatches"]:
                     first = fz["mismatches"][0]
@@ -202,7 +208,7 @@ def run_gate(ws, fuzz_count=16, seed=None, min_time=0.2, error_match="type", tar
                 if fz.get("saved"):
                     detail += "; failing inputs appended to cases.jsonl"
             checks.append({"name": "behavior (fresh inputs)", "ok": ok, "detail": detail})
-            report["fuzz"] = {"count": fz["count"], "matched": fz["matched"], "seed": fz["seed"]}
+            report["fuzz"] = {k: fz[k] for k in ("count", "fresh", "matched", "seed", "saved")}
         except Exception as exc:  # noqa: BLE001
             checks.append({"name": "behavior (fresh inputs)", "ok": False, "detail": "%s: %s" % (type(exc).__name__, exc)})
 
@@ -250,6 +256,6 @@ def render_gate(report):
     if passed:
         lines.append("")
         lines.append(
-            st.dim("Note: passing means the recorded and freshly generated inputs behave the same; inputs outside the generator can still differ.")
+            st.dim("Note: passing covers only the inputs checked under the selected comparison settings.")
         )
     return "\n".join(lines)
