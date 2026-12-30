@@ -61,6 +61,26 @@ def record(ws, count=24, seed=20240101, inputs_path=None):
     return {"total": len(rows), "returned": len(rows) - raised, "raised": raised, "path": path}
 
 
+def _case_error(row):
+    if not isinstance(row, dict):
+        return "expected a recorded case object"
+    if not isinstance(row.get("args"), list) or not isinstance(row.get("kwargs", {}), dict):
+        return "expected an args array and optional kwargs object"
+    if not isinstance(row.get("ok"), bool):
+        return "expected a boolean ok field"
+    if row["ok"] and "result" not in row:
+        return "missing result for successful case"
+    if not row["ok"]:
+        error = row.get("error")
+        if not isinstance(error, dict) or not isinstance(error.get("type"), str) or not error["type"]:
+            return "missing error type for failed case"
+    if "id" in row and not isinstance(row["id"], (str, int)):
+        return "expected a string or integer id"
+    if "stdout" in row and not isinstance(row["stdout"], str):
+        return "expected a string stdout field"
+    return None
+
+
 def load_cases(ws):
     path = cases_path(ws)
     if not os.path.isfile(path):
@@ -68,6 +88,10 @@ def load_cases(ws):
     rows = read_jsonl(path)
     if not rows:
         raise ValueError("recorded case file is empty: %s" % path)
+    for index, row in enumerate(rows, 1):
+        problem = _case_error(row)
+        if problem:
+            raise ValueError("%s case %d: %s" % (path, index, problem))
     return rows
 
 

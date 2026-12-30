@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import importlib
+import importlib.machinery
 import importlib.util
 import io
 import json
@@ -67,7 +68,12 @@ def load_callable_from_file(path, callable_name):
     if dirname and dirname not in sys.path:
         sys.path.append(dirname)
     try:
-        spec.loader.exec_module(module)
+        # Timestamp-based bytecode can survive an equal-size edit in the same second.
+        if isinstance(spec.loader, importlib.machinery.SourceFileLoader):
+            source = spec.loader.get_data(path)
+            exec(compile(source, path, "exec", dont_inherit=True), module.__dict__)
+        else:
+            spec.loader.exec_module(module)
     except BaseException:
         sys.modules.pop(mod_name, None)
         raise

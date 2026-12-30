@@ -261,6 +261,15 @@ A seed reproduces the same sample with the same recording. After saving failures
 
 `port`, `diff`, `fuzz`, `gate` and `report --gate` share `--error-match type|exact`, `--ignore-stdout` and `--float-tol`. The tolerance is both absolute and relative (default `1e-9`, zero for exact numeric comparison). Gate settings are saved in `gate.json` and included in the replay commands in `REPORT.md`. A failed `report --gate` still writes the report and exits with status 1. Plain `report` only renders the last result.
 
+### Is the saved verdict still current?
+
+Run `python-anything list examples/py-textkit --json` or regenerate a report with `python-anything report examples/py-textkit`. Both inspect files without running the original or the port.
+
+- Each new gate saves content fingerprints for `port.json`, `cases.jsonl`, the port source and the original when specified by file. A changed or missing file makes the verdict `stale`. The CLI hides the old timing and lists the changes. Restoring the same bytes restores the previous status.
+- In `list --json`, use `gate` for the current status, `last_verdict` for history and `changed_files` for the affected inputs. Older results, including the bundled examples, show `unverified` until you rerun the gate.
+- Use `python-anything report examples/py-textkit --gate` to run the code and refresh the verdict. If the original changed, review whether the recorded expectations should change too. Back up regression cases before re-recording.
+- Imported dependencies, originals selected by module name, external commands and the runtime environment are outside this check. A previously generated Markdown file stays unchanged until you regenerate it.
+
 ### The command adapter protocol
 
 Any language can be the original behind a child process that speaks JSON lines (UTF-8) on stdin/stdout. Debug output must go to stderr (stdout is the protocol).
@@ -312,7 +321,7 @@ Also in the repository's own checks: `python -m unittest discover -s tests -t .`
 | `fuzz <ws>` | Fresh random inputs through original and port. `--count 32`, `--seed`, `--save` appends failing inputs to `cases.jsonl`, `--json`. |
 | `gate <ws>` | The verdict: port loads, independent, behaviour on recorded + fresh inputs, slowdown ≥ target. Writes `gate.json` and the audit log. `--fuzz 16` (`0` disables), `--target-slowdown`, `--min-time`, `--trials`, `--error-match`, `--ignore-stdout`, `--json`. |
 | `report <ws>` | Writes `REPORT.md` (verdict, checks, benchmark, recorded cases, reproduce commands, limits). `--gate` re-runs the gate first. |
-| `list [repo]` | Lists workspaces with their original, last gate verdict and slowdown. `--json`. |
+| `list [repo]` | Lists workspaces, current gate status, changes and applicable slowdown. `--json`. |
 | `go <repo> -- <workload>` | Profiles the workload, picks a candidate and writes `.python-anything/TASK.md`: a ready-to-run port task with the loop, rules and bridge protocol. `--agent-cmd "<cmd>"` runs an agent with `PYTHON_ANYTHING_TASK` and `PYTHON_ANYTHING_WORKLOAD` set. `--slowness-target`, `--profile-target`, `--no-profile`. |
 | `doctor` | Checks Python version, cProfile, Node.js (optional), git (optional) and terminal. |
 | `selftest` | Plants good, wrong, cheating and fast ports in a scratch project and checks that every command gives the right verdict. |
@@ -333,6 +342,7 @@ python_anything/        the package (stdlib only)
   adapter.py            python targets + JSON-lines command adapters
   inputs.py             signature/params driven input generation for record and fuzz
   record.py diffcmd.py bench.py fuzz.py gate.py report.py
+  gate_state.py         file fingerprints and saved verdict status
   go.py selftest.py util.py values.py languages.py
 tests/                  unittest suite (no third-party runner needed)
 examples/py-textkit/    automatic rewrite demo (with recorded workspace + REPORT.md)

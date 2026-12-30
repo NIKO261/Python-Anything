@@ -22,10 +22,11 @@ from . import report as report_mod
 from . import selftest as selftest_mod
 from . import workspace
 from .adapter import AdapterError
+from .gate_state import saved_gate
 from .inputs import parse_params_spec
 from .profiling import WorkloadError
 from .scanner import scan_repo
-from .util import STYLE, atomic_write_text, display_rel, dump_json, ensure_utf8_stdio, read_json, set_style
+from .util import STYLE, atomic_write_text, display_rel, dump_json, ensure_utf8_stdio, set_style
 from .worthit import analyze_workload, render_worthit
 
 DEFAULT_SEED = 20240101
@@ -304,14 +305,11 @@ def cmd_report(args):
         print("")
     path = report_mod.write_report(ws)
     print(STYLE.bold("Report written: ") + path)
-    gp = workspace.gate_path(ws)
-    if os.path.isfile(gp):
-        try:
-            g = read_json(gp)
-            verdict = "PASSED" if g.get("verdict") == "passed" else "FAILED"
-            print("Latest gate verdict: %s" % verdict)
-        except (OSError, ValueError):
-            pass
+    state, _, changed = saved_gate(ws)
+    if state != "not gated":
+        print("Latest gate verdict: %s" % state.upper())
+    if changed:
+        print("Changed since gate: %s. Run gate again." % ", ".join(changed))
     return status
 
 
@@ -321,22 +319,18 @@ def cmd_list(args):
         raise ValueError("no such directory: %s" % repo)
     rows = []
     for ws in workspace.list_workspaces(repo):
-        status, slowdown = "not gated", None
-        gp = workspace.gate_path(ws)
-        if os.path.isfile(gp):
-            try:
-                g = read_json(gp)
-                status = g.get("verdict", "unknown")
-                slowdown = g.get("slowdown")
-            except (OSError, ValueError):
-                status = "unreadable gate.json"
+        status, previous, changed = saved_gate(ws)
+        current = status in ("passed", "failed")
+        target = ws.get("target_slowdown")
         rows.append(
             {
                 "name": ws.get("name"),
                 "original": _describe_spec(ws.get("original") or {}),
-                "target_slowdown": ws.get("target_slowdown"),
+                "target_slowdown": previous.get("target_slowdown", target) if current else target,
                 "gate": status,
-                "slowdown": slowdown,
+                "slowdown": previous.get("slowdown") if current else None,
+                "last_verdict": previous.get("verdict") if previous else None,
+                "changed_files": changed,
                 "workspace": os.path.relpath(ws["_dir"], repo).replace(os.sep, "/"),
             }
         )
@@ -355,6 +349,8 @@ def cmd_list(args):
         gate_status = r["gate"]
         if gate_status == "passed":
             gate_status = st.green("passed")
+        elif gate_status in ("stale", "unverified"):
+            gate_status = st.yellow(gate_status)
         elif gate_status == "failed":
             gate_status = st.red("failed")
         print(
@@ -367,6 +363,8 @@ def cmd_list(args):
                 "%.2fx" % float(r["target_slowdown"] or 1.5),
             )
         )
+        if r["changed_files"]:
+            print("    Changed since gate: " + ", ".join(r["changed_files"]))
     return 0
 
 

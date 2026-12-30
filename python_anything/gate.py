@@ -9,6 +9,7 @@ from .adapter import load_port
 from .bench import run_bench
 from .diffcmd import run_diff
 from .fuzz import fuzz_summary, run_fuzz
+from .gate_state import changed_files, snapshot
 from .util import STYLE, human_time, write_json
 from .workspace import append_log, gate_path, port_source_path, utcnow_iso
 
@@ -120,6 +121,15 @@ def static_port_check(ws):
 
 
 def _finish(ws, report):
+    current = snapshot(ws)
+    changes = changed_files(report["files"], current)
+    if report.get("fuzz", {}).get("saved") and "cases.jsonl" in changes:
+        # The gate itself persisted new regression cases on a failed check.
+        changes.remove("cases.jsonl")
+        report["files"]["cases.jsonl"] = current["cases.jsonl"]
+    if changes:
+        report["checks"].append({"name": "workspace unchanged", "ok": False,
+                                 "detail": "changed during gate: " + ", ".join(changes)})
     report["verdict"] = "passed" if all(c["ok"] for c in report["checks"]) and report["checks"] else "failed"
     write_json(gate_path(ws), report)
     append_log(
@@ -138,7 +148,8 @@ def run_gate(ws, fuzz_count=16, seed=None, min_time=0.2, error_match="type", tar
     target = float(target if target is not None else ws.get("target_slowdown", 1.5))
     checks = []
     report = {
-        "version": 1,
+        "version": 2,
+        "files": snapshot(ws),
         "checked_at": utcnow_iso(),
         "workspace": ws.get("name"),
         "verdict": "failed",

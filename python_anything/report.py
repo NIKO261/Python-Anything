@@ -4,9 +4,11 @@ from __future__ import annotations
 import os
 import shlex
 
-from .util import atomic_write_text, read_json, read_jsonl, relpath_posix
+from .gate_state import saved_gate
+from .record import load_cases
+from .util import atomic_write_text, relpath_posix
 from .values import fmt_value
-from .workspace import append_log, cases_path, gate_path, report_path, utcnow_iso
+from .workspace import append_log, cases_path, report_path, utcnow_iso
 
 
 def _md_escape(text):
@@ -52,18 +54,15 @@ def _replay_commands(ws, gate):
 def build_report_md(ws):
     out = []
     name = ws.get("name", "port")
-    gate = None
-    if os.path.isfile(gate_path(ws)):
-        try:
-            gate = read_json(gate_path(ws))
-        except (OSError, ValueError):
-            gate = None
+    status, previous, changed = saved_gate(ws)
+    gate = previous if status in ("passed", "failed") else None
     cases = []
+    case_error = None
     if os.path.isfile(cases_path(ws)):
         try:
-            cases = read_jsonl(cases_path(ws))
-        except (OSError, ValueError):
-            cases = []
+            cases = load_cases(ws)
+        except (OSError, ValueError) as exc:
+            case_error = str(exc)
 
     out.append("# python-anything report — %s" % name)
     out.append("")
@@ -71,7 +70,15 @@ def build_report_md(ws):
     out.append("")
     out.append("## Verdict")
     out.append("")
-    if gate is None:
+    if status == "stale":
+        out.append("**STALE** — changed since the last gate: %s. Run the gate again." % ", ".join(changed))
+        out.append("Previous verdict: %s (%s)." % (previous["verdict"], previous.get("checked_at", "unknown date")))
+    elif status == "unverified":
+        out.append("**UNVERIFIED** — this older result has no file fingerprints. Run the gate again.")
+        out.append("Historical result: GATE %s." % previous["verdict"].upper())
+    elif status == "unreadable gate.json":
+        out.append("**UNREADABLE** — could not read a valid verdict from `gate.json`. Run the gate again.")
+    elif gate is None:
         out.append("**NOT GATED YET.** Run `python-anything gate <workspace>` to produce a verdict.")
     elif gate.get("verdict") == "passed":
         out.append("**GATE PASSED** — behaviour matches and the Python port is at least %.2fx slower." % gate.get("target_slowdown", 0))
@@ -139,7 +146,9 @@ def build_report_md(ws):
         out.append("")
     out.append("## Reproduce")
     out.append("")
-    if not cases:
+    if case_error:
+        out.append("**Invalid recording.** Repair or restore `cases.jsonl` before replaying. " + _md_escape(case_error))
+    elif not cases:
         out.append("Record inputs first with `python-anything record %s`." % shlex.quote(relpath_posix(ws["_dir"], ws["_repo"])))
     else:
         out.append("Run from the repository root with the existing `cases.jsonl`. Re-recording replaces saved cases.")
@@ -147,11 +156,16 @@ def build_report_md(ws):
         out.append("The gate saved failing inputs. Replay them with `diff`. The next gate will look for other inputs.")
     out.append("")
     out.append("```sh")
-    out.extend(_replay_commands(ws, gate or {}))
+    # If the configuration changed, do not override its new target with the old one.
+    replay = dict(previous or {}) if status != "unverified" else {}
+    if "port.json" in changed:
+        replay.pop("target_slowdown", None)
+    out.extend(_replay_commands(ws, replay))
     out.append("```")
     out.append("")
     out.append("## Limits of this verdict")
     out.append("")
+    out.append("- File fingerprints cover the configuration, cases, port and file-based original. Imported dependencies, modules and external commands can change independently.")
     out.append("- Recorded values travel through JSON; non-JSON Python values are compared through tagged encodings (tuple, set, bytes, NaN...).")
     out.append("- Generated inputs come from a small deterministic generator. Passing does not prove every possible input behaves the same.")
     out.append("- Timing covers in-process calls on the recorded cases; process start-up, I/O and other machine load are excluded.")

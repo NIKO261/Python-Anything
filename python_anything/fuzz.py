@@ -7,8 +7,8 @@ from contextlib import closing
 
 from .adapter import load_original, load_port
 from .diffcmd import compare_outcome
-from .record import generate_cases, record_case
-from .util import read_jsonl, write_jsonl
+from .record import generate_cases, load_cases, record_case
+from .util import write_jsonl
 from .values import fmt_value
 from .workspace import cases_path
 
@@ -21,7 +21,7 @@ def run_fuzz(ws, count=32, seed=None, error_match="type", ignore_stdout=False, s
         raise ValueError("fuzz count must be positive")
     path = cases_path(ws)
     try:
-        existing = read_jsonl(path)
+        existing = load_cases(ws)
     except FileNotFoundError:
         existing = []
     used = {row.get("id") for row in existing}

@@ -260,6 +260,15 @@ python-anything diff examples/py-textkit --float-tol 0
 
 `port`、`diff`、`fuzz`、`gate` 和 `report --gate` 共用 `--error-match type|exact`、`--ignore-stdout` 和 `--float-tol`。浮点比较的绝对容差与相对容差共用一个值，默认 `1e-9`，设为零时精确比较数值。门槛设置会写入 `gate.json` 和 `REPORT.md` 的复现命令。执行 `report --gate` 时，若门槛未通过，仍会生成报告并返回退出码 1。单独执行 `report` 只生成报告。
 
+### 上次的门槛结论还有效吗？
+
+运行 `python-anything list examples/py-textkit --json`，或用 `python-anything report examples/py-textkit` 重新生成报告。两条命令只读取文件，不执行原实现或移植版。
+
+- 每次运行门槛检查都会保存 `port.json`、`cases.jsonl`、移植版源码以及按文件指定的原实现的内容指纹。文件改变或丢失时，状态变为 `stale`，工具会隐藏旧测速数据并列出变动项。文件内容完全恢复后，原状态也会恢复。
+- `list --json` 的 `gate` 表示当前状态，`last_verdict` 是历史结论，`changed_files` 列出变动项。旧版结果（包括仓库自带的示例）在重新验证前显示为 `unverified`。
+- 用 `python-anything report examples/py-textkit --gate` 执行代码并刷新结论。如果原实现有变，先判断录制的预期是否仍然适用。重新录制前请备份回归用例。
+- 检查范围不包括导入的依赖、按模块名指定的原实现、外部命令和运行环境。已经生成的 Markdown 文件需要重新生成才会更新。
+
 ### 命令适配器协议
 
 任何语言都可以作为原实现，藏在一个通过 stdin/stdout 说 JSON 行（UTF-8）的子进程后面。调试输出必须写到 stderr（stdout 是协议通道）。
@@ -311,7 +320,7 @@ optional response fields:
 | `fuzz <ws>` | 用新随机输入同时跑原实现和移植版。`--count 32`、`--seed`、`--save` 把失败的输入追加到 `cases.jsonl`、`--json`。 |
 | `gate <ws>` | 给出结论：移植版能加载、独立、录制与新输入上行为一致、变慢倍数 ≥ 目标。写出 `gate.json` 和审计日志。`--fuzz 16`（`0` 关闭）、`--target-slowdown`、`--min-time`、`--trials`、`--error-match`、`--ignore-stdout`、`--json`。 |
 | `report <ws>` | 写出 `REPORT.md`（结论、检查项、基准测试、录制用例、复现命令、局限）。`--gate` 先重跑门槛。 |
-| `list [repo]` | 列出工作区及其原实现、上次门槛结论和变慢倍数。`--json`。 |
+| `list [repo]` | 列出工作区、当前门槛状态、变动项和有效的变慢倍数。`--json`。 |
 | `go <repo> -- <workload>` | 剖析工作负载、选出候选并写出 `.python-anything/TASK.md`：一份可直接执行的移植任务，含循环、规则和桥协议。`--agent-cmd "<cmd>"` 会设置 `PYTHON_ANYTHING_TASK` 和 `PYTHON_ANYTHING_WORKLOAD` 环境变量并运行 Agent。`--slowness-target`、`--profile-target`、`--no-profile`。 |
 | `doctor` | 检查 Python 版本、cProfile、Node.js（可选）、git（可选）和终端。 |
 | `selftest` | 在临时项目里种下正确、错误、作弊和偏快的移植版，检查每条命令是否给出正确结论。 |
@@ -332,6 +341,7 @@ python_anything/        包本体（仅标准库）
   adapter.py            Python 目标 + JSON 行命令适配器
   inputs.py             由签名/参数驱动的输入生成（record 和 fuzz 用）
   record.py diffcmd.py bench.py fuzz.py gate.py report.py
+  gate_state.py         文件指纹和已保存的门槛状态
   go.py selftest.py util.py values.py languages.py
 tests/                  unittest 测试套件（不需要第三方测试框架）
 examples/py-textkit/    自动重写演示（附带录制好的工作区和 REPORT.md）
